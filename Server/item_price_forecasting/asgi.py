@@ -11,6 +11,6 @@ import os
 
 from django.core.asgi import get_asgi_application
 
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'ItemPriceForecast.settings')
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'item_price_forecasting.settings')
 
 application = get_asgi_application()

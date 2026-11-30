@@ -70,7 +70,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
-ROOT_URLCONF = 'Item-price-forecasting.urls'
+ROOT_URLCONF = 'item_price_forecasting.urls'
 
 TEMPLATES = [
     {
@@ -88,7 +88,8 @@ TEMPLATES = [
     },
 ]
 
-WSGI_APPLICATION = 'Item-price-forecasting.wsgi.application'
+WSGI_APPLICATION = 'item_price_forecasting.wsgi.application'
+DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 
 
 # Database
@@ -96,8 +97,8 @@ WSGI_APPLICATION = 'Item-price-forecasting.wsgi.application'
 
 
 DATABASES = {
-    'default': dj_database_url.config(
-        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+    'default': dj_database_url.parse(
+        config('DATABASE_URL', default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}"),
         conn_max_age=0,
     )
 }

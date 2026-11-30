@@ -1,10 +1,8 @@
 import datetime as dt
 
-from statsmodels.tsa.arima.model import ARIMA
-
 
 def predictionFunc(train_data):
-    """Forecast the next seven days from the tracked price history."""
+    """Forecast seven days with a lightweight autoregressive (AR(1)) model."""
     if not train_data:
         return []
 
@@ -13,9 +11,22 @@ def predictionFunc(train_data):
     predictions = []
 
     for _ in range(7):
-        model = ARIMA(history, order=(1, 0, 0))
-        model_fit = model.fit()
-        forecast = float(model_fit.forecast(steps=1)[0])
+        if len(history) < 2:
+            forecast = history[-1]
+        else:
+            previous = history[:-1]
+            following = history[1:]
+            mean_previous = sum(previous) / len(previous)
+            mean_following = sum(following) / len(following)
+            variance = sum((value - mean_previous) ** 2 for value in previous)
+            covariance = sum(
+                (x - mean_previous) * (y - mean_following)
+                for x, y in zip(previous, following)
+            )
+            coefficient = covariance / variance if variance else 0.0
+            intercept = mean_following - coefficient * mean_previous
+            forecast = max(0.0, intercept + coefficient * history[-1])
+
         predictions.append(forecast)
         history.append(forecast)
 

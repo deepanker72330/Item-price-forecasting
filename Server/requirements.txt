@@ -8,4 +8,3 @@ PyJWT>=2.10,<3
 requests>=2.32,<3
 beautifulsoup4>=4.12,<5
 url-parser==3.0.3
-statsmodels>=0.14.4,<0.15

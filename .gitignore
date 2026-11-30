@@ -41,3 +41,10 @@ Server/core/_pycache_
 Server/Item-price-forecasting/_pycache_
 Server/prediction/_pycache_
 Server/db.sqlite3
+.vercel
+.env*
+Server/.venv*/
+Server/.vercel/
+Server/**/__pycache__/
+Server/**/*.py[cod]
+Server/db.sqlite3

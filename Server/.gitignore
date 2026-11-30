@@ -1,7 +1,11 @@
 .env
 .vscode
 env
-.venv/
+.venv*/
+.vercel/
+__pycache__/
+**/__pycache__/
+*.py[cod]
 .gcloudignore
 static
 app.yaml
@@ -13,3 +17,5 @@ env
 
 
 
+.vercel
+.env*

@@ -1,0 +1,9 @@
+Server/.venv/
+Server/.venv*/
+Server/.vercel/
+Server/**/__pycache__/
+Server/**/*.py[cod]
+Server/db.sqlite3
+Server/.env*
+Client/node_modules/
+Client/build/
