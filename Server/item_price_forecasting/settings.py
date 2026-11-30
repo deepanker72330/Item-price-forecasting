@@ -30,7 +30,7 @@ SECRET_KEY = config('SECRET_KEY')
 DEBUG = config(
     'DEBUG',
     default=not bool(os.getenv('VERCEL') or os.getenv('GAE_APPLICATION')),
-    cast=bool,
+    cast=lambda value: str(value).strip().lower() in ('1', 'true', 'yes', 'on'),
 )
 
 
