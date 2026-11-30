@@ -52,12 +52,13 @@ const AddProduct = () => {
                         }, 1800);
                     })
                     .catch(e => {
-                        const status = e.response.status
+                        const status = e.response && e.response.status;
                         if (status === 409) {
                             message.info('Product Already Exists in Wishlist');
                         }
                         else {
-                            message.error('Something Went Wrong')
+                            const detail = e.response && e.response.data && e.response.data.detail;
+                            message.error(detail || 'Something Went Wrong');
                         }
                     });
             })

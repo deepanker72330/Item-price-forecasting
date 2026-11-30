@@ -3,13 +3,15 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from core.tracker import parseProductPage
+import requests
 import jwt
 import datetime
 from . models import product, price
 from . serializers import PriceSerializer, ProductSerializer
 from django.core import serializers
+from django.utils.crypto import constant_time_compare
 from . prediction import predictionFunc
-import pandas as pd
+import os
 
 
 # Create your views here.
@@ -27,7 +29,24 @@ class ProductView(APIView):
         reqdata = request.data
         url = str(reqdata['url'])
         username = reqdata['username']
-        trackerObj = parseProductPage(url)
+        try:
+            trackerObj = parseProductPage(url)
+        except requests.HTTPError as error:
+            retailer_status = error.response.status_code if error.response else "unknown"
+            return Response(
+                {"detail": "The retailer rejected the product-page request (HTTP {}).".format(retailer_status)},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        except requests.RequestException:
+            return Response(
+                {"detail": "Could not reach the retailer product page."},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        except ValueError as error:
+            return Response(
+                {"detail": str(error)},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
         data = {
             "username": username,
             "productName": trackerObj['productName'].replace("\n", "").replace("\t", ""),
@@ -97,3 +116,18 @@ class PredictedPriceView(APIView):
         # predObj = [ {"price": detail.price}
         # for detail in predictedPrices]
         return Response(predictedPrices)
+
+
+class CronUpdatePricesView(APIView):
+    authentication_classes = []
+    permission_classes = []
+
+    def get(self, request):
+        expected_secret = os.getenv('CRON_SECRET', '')
+        authorization = request.headers.get('Authorization', '')
+        supplied_secret = authorization.removeprefix('Bearer ').strip()
+        if not expected_secret or not constant_time_compare(supplied_secret, expected_secret):
+            return Response({'detail': 'Unauthorized'}, status=status.HTTP_401_UNAUTHORIZED)
+
+        from .updater import updatePrice
+        return Response(updatePrice())

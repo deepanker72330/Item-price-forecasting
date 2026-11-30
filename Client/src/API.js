@@ -1,7 +1,9 @@
-export const LOGIN_ENDPOINT = 'http://localhost:8000' + "/api/auth/login";
-export const SIGNUP_ENDPOINT = 'http://localhost:8000' + "/api/auth/register";
-export const GET_USER_ENDPOINT = 'http://localhost:8000' + "/api/auth/user";
-export const WISHLIST_ENDPOINT = 'http://localhost:8000' + "/api/wishlist/";
-export const PREDICTION_ENDPOINT = 'http://localhost:8000' + "/api/predprices";
-export const PRICE_HISTORY_ENDPOINT = 'http://localhost:8000' + "/api/trackedprices";
-export const DELETE_WISHLIST_ENDPOINT = 'http://localhost:8000' + "/api/deleteWishlist";
+const API_BASE_URL = (process.env.REACT_APP_API_URL || 'http://localhost:8000').replace(/\/$/, '');
+
+export const LOGIN_ENDPOINT = `${API_BASE_URL}/api/auth/login`;
+export const SIGNUP_ENDPOINT = `${API_BASE_URL}/api/auth/register`;
+export const GET_USER_ENDPOINT = `${API_BASE_URL}/api/auth/user`;
+export const WISHLIST_ENDPOINT = `${API_BASE_URL}/api/wishlist/`;
+export const PREDICTION_ENDPOINT = `${API_BASE_URL}/api/predprices`;
+export const PRICE_HISTORY_ENDPOINT = `${API_BASE_URL}/api/trackedprices`;
+export const DELETE_WISHLIST_ENDPOINT = `${API_BASE_URL}/api/deleteWishlist`;

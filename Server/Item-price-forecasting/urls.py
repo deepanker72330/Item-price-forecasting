@@ -24,6 +24,7 @@ urlpatterns = [
     path('api/trackedprices', TrackedPriceView.as_view(), name="Tracked Prices"),
     path('api/predprices', PredictedPriceView.as_view(), name="Predicted Prices"),
     path('api/deleteWishlist', DeleteView.as_view(), name='Deleted Items'),
+    path('api/cron/update-prices', CronUpdatePricesView.as_view(), name='Update Prices Cron'),
 ]
 
 admin.site.site_header = 'WishiMart Admin'

@@ -4,23 +4,107 @@ import requests
 from bs4 import BeautifulSoup
 import smtplib
 import time
+import json
+import re
 from url_parser import parse_url, get_url, get_base_url
 
 
+def getJsonLdProduct(soup):
+    """Return the first Product name and offer price from JSON-LD, if present."""
+    scripts = soup.find_all("script", type="application/ld+json")
+    for script in scripts:
+        try:
+            payload = json.loads(script.string or script.get_text())
+        except (TypeError, ValueError):
+            continue
+
+        pending = payload if isinstance(payload, list) else [payload]
+        while pending:
+            item = pending.pop(0)
+            if isinstance(item, list):
+                pending.extend(item)
+                continue
+            if not isinstance(item, dict):
+                continue
+
+            item_type = item.get("@type", [])
+            if isinstance(item_type, str):
+                item_type = [item_type]
+            if "Product" in item_type:
+                offers = item.get("offers", {})
+                if isinstance(offers, list):
+                    offers = offers[0] if offers else {}
+                if isinstance(offers, dict):
+                    offer_price = offers.get("price")
+                    if offer_price is None:
+                        price_spec = offers.get("priceSpecification", {})
+                        if isinstance(price_spec, dict):
+                            offer_price = price_spec.get("price")
+                    if item.get("name") and offer_price is not None:
+                        return item["name"], offer_price
+
+            graph = item.get("@graph", [])
+            if isinstance(graph, (list, dict)):
+                pending.extend(graph if isinstance(graph, list) else [graph])
+
+    return None
+
+
+def parsePrice(price_text):
+    match = re.search(r"\d[\d,]*(?:\.\d+)?", str(price_text or ""))
+    if not match:
+        raise ValueError("Could not find a numeric product price")
+    return float(match.group(0).replace(",", ""))
+
+
 def getFlipkartProduct(soup, url_object):
-    priceObj = soup.find("div", {"class": "_30jeq3 _16Jk6d"})
-    price = priceObj.get_text() if priceObj != None else 'no price'
-    pnameObj = soup.find("span", {"class": "B_NuCI"})
-    pname = pnameObj.get_text() if pnameObj != None else 'no pname'
-    val = {"price": float(price[1:].replace(
-        ',', '')), "pid": url_object.query["pid"], "productName": pname}
+    product_data = getJsonLdProduct(soup)
+    if product_data:
+        pname, price = product_data
+    else:
+        price_obj = soup.select_one("._30jeq3._16Jk6d")
+        name_obj = soup.select_one("span.B_NuCI") or soup.find("h1")
+        if price_obj is None or name_obj is None:
+            raise ValueError("Could not find Flipkart product details in the page")
+        pname = name_obj.get_text(" ", strip=True)
+        price = price_obj.get_text(" ", strip=True)
+
+    val = {
+        "price": parsePrice(price),
+        "pid": url_object.query.get("pid", url_object.file),
+        "productName": pname.strip(),
+    }
     return val
 
 
 def getBewakoofProduct(soup, url_object):
-    title = soup.find(id="testProName").get_text()
-    price = soup.find(id="testNetProdPrice").get_text()
-    val = {"price": float(price), "pid": title, "productName": title}
+    title_obj = (
+        soup.find(id="testProName")
+        or soup.select_one('[data-testid="product-name"]')
+        or soup.select_one('[data-testid="product-title"]')
+        or soup.select_one('span[class~="lg:w-full"]')
+        or soup.find("h1")
+    )
+    if title_obj is None:
+        title_meta = soup.find("meta", property="og:title")
+        title = title_meta.get("content", "").strip() if title_meta else ""
+    else:
+        title = title_obj.get_text(" ", strip=True)
+
+    price_obj = (
+        soup.select_one('[data-testid="current-price"]')
+        or soup.find(id="testNetProdPrice")
+    )
+    price_text = price_obj.get_text(" ", strip=True) if price_obj else ""
+    price_match = re.search(r"\d[\d,]*(?:\.\d+)?", price_text)
+
+    if not title:
+        raise ValueError("Could not find the product name on the Bewakoof page")
+    if not price_match:
+        raise ValueError("Could not find the current price on the Bewakoof page")
+
+    price = float(price_match.group(0).replace(",", ""))
+    val = {"price": price, "pid": title, "productName": title}
     return val
 
 
@@ -40,14 +124,30 @@ def getSnapdealProduct(soup, url_object):
 
 
 def getAmazonProduct(soup, url_object):
-    name = soup.find(id="productTitle").get_text()
-    price = None
-    if(soup.find(id="priceblock_ourprice") == None):
-        price = soup.find(id="priceblock_dealprice").get_text()
+    product_data = getJsonLdProduct(soup)
+    if product_data:
+        name, price = product_data
     else:
-        price = soup.find(id="priceblock_ourprice").get_text()
-    val = {"price": float(price[2:].replace(',', '')),
-           "pid": url_object.dir, "productName": name}
+        name_obj = soup.find(id="productTitle") or soup.select_one("h1#title")
+        price_obj = (
+            soup.select_one("#corePriceDisplay_desktop_feature_div .a-offscreen")
+            or soup.find(id="priceblock_dealprice")
+            or soup.find(id="priceblock_ourprice")
+            or soup.find(id="price_inside_buybox")
+            or soup.select_one(".a-price .a-offscreen")
+        )
+        if name_obj is None or price_obj is None:
+            raise ValueError(
+                "Amazon did not return product details; its validation page may be blocking this request"
+            )
+        name = name_obj.get_text(" ", strip=True)
+        price = price_obj.get_text(" ", strip=True)
+
+    val = {
+        "price": parsePrice(price),
+        "pid": url_object.dir,
+        "productName": name.strip(),
+    }
     return val
 
 
@@ -55,6 +155,7 @@ def parseProductPage(URL):
     headers = {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.130 Safari/537.36'}
     page = requests.get(URL, headers=headers)
+    page.raise_for_status()
 
     URL_OBJECT = get_url(URL)
     domain = URL_OBJECT.domain

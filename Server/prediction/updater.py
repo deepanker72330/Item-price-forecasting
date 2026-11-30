@@ -1,34 +1,33 @@
-from datetime import datetime
-from datetime import date
-from apscheduler.schedulers.background import BackgroundScheduler
+import logging
+
+from django.utils import timezone
 from prediction.models import price, product
 from core.tracker import parseProductPage
 
+logger = logging.getLogger(__name__)
+
 
 def updatePrice():
-    #obj = product.objects.raw("SELECT DISTINCT pid, domain, url FROM prediction_product")
-    curr_hour = datetime.now().hour
-    if curr_hour!=14:
-        return
+    today = timezone.localdate()
+    seen_pids = set()
+    updated = 0
+    failed = 0
 
-    m = []
-    obj = product.objects.all()
-
-    for i in obj:
-        if i.pid not in m:
-            details = parseProductPage(i.url)
-            a = price(
-                domain=i.domain,
-                pid=i.pid,
-                price=details['price'],
-                date=date.today()
+    for item in product.objects.all().iterator():
+        if item.pid in seen_pids:
+            continue
+        seen_pids.add(item.pid)
+        try:
+            details = parseProductPage(item.url)
+            price.objects.update_or_create(
+                pid=item.pid,
+                date=today,
+                defaults={'domain': item.domain, 'price': details['price']},
             )
-            a.save()
-            m.append(i.pid)
+            updated += 1
+        except Exception:
+            # Keep one retailer failure from preventing updates for other products.
+            logger.exception('Price refresh failed for product ID %s', item.pid)
+            failed += 1
 
-
-def start():
-    scheduler = BackgroundScheduler()
-    updatePrice()
-    scheduler.add_job(updatePrice, 'interval', minutes=60)
-    scheduler.start()
+    return {'updated': updated, 'failed': failed}
