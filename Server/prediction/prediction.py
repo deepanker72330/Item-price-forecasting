@@ -1,34 +1,37 @@
 import datetime as dt
+import logging
+import math
+
+logger = logging.getLogger(__name__)
 
 
 def predictionFunc(train_data):
-    """Forecast seven days with a lightweight autoregressive (AR(1)) model."""
+    """Forecast seven days with the project's ARIMA(1, 0, 0) model.
+
+    Called only by the scheduled worker; statsmodels is intentionally a
+    worker-only dependency and is imported lazily here.
+    """
     if not train_data:
         return []
 
     history = [float(detail['price']) for detail in train_data]
     last_day = train_data[-1]['date']
-    predictions = []
 
-    for _ in range(7):
-        if len(history) < 2:
-            forecast = history[-1]
-        else:
-            previous = history[:-1]
-            following = history[1:]
-            mean_previous = sum(previous) / len(previous)
-            mean_following = sum(following) / len(following)
-            variance = sum((value - mean_previous) ** 2 for value in previous)
-            covariance = sum(
-                (x - mean_previous) * (y - mean_following)
-                for x, y in zip(previous, following)
-            )
-            coefficient = covariance / variance if variance else 0.0
-            intercept = mean_following - coefficient * mean_previous
-            forecast = max(0.0, intercept + coefficient * history[-1])
+    if len(history) < 3:
+        # ARIMA cannot be estimated reliably from one or two observations.
+        predictions = [history[-1]] * 7
+    else:
+        from statsmodels.tsa.arima.model import ARIMA
 
-        predictions.append(forecast)
-        history.append(forecast)
+        try:
+            fitted_model = ARIMA(history, order=(1, 0, 0)).fit()
+            predictions = [float(value) for value in fitted_model.forecast(steps=7)]
+            if not all(math.isfinite(value) for value in predictions):
+                raise ValueError("ARIMA returned a non-finite forecast")
+            predictions = [max(0.0, value) for value in predictions]
+        except Exception:
+            logger.exception("ARIMA fit failed; using the latest observed price")
+            predictions = [history[-1]] * 7
 
     return [
         {'date': last_day + dt.timedelta(days=index + 1), 'price': forecast}

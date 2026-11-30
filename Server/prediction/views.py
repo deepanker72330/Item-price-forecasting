@@ -9,13 +9,12 @@ import datetime
 import logging
 import re
 from urllib.parse import urlsplit
-from . models import product, price
+from . models import product, price, ProductForecast
 from . serializers import PriceSerializer, ProductSerializer
 from django.core import serializers
 from django.utils.crypto import constant_time_compare
 from django.utils import timezone
 from django.db import transaction
-from . prediction import predictionFunc
 import os
 
 logger = logging.getLogger(__name__)
@@ -127,6 +126,7 @@ class DeleteView(APIView):
 
         if (len(product.objects.filter(pid=pid)) == 0):
             price.objects.filter(pid=pid).delete()
+            ProductForecast.objects.filter(pid=pid).delete()
 
         return Response("test response")
 
@@ -151,20 +151,14 @@ class TrackedPriceView(APIView):
 
 
 class PredictedPriceView(APIView):
-    queryset = price.objects.all()
-
-    serializer_class = PriceSerializer
-
     def get(self, request):
-        mydetail = [{"date": detail.date, "price": detail.price}
-                    for detail in price.objects.filter(pid=(request.GET.get('pid')))]
-        collectedPrices = []
-        for priceObj in mydetail:
-            collectedPrices.append(priceObj["price"])
-        predictedPrices = predictionFunc(mydetail)
-        # predObj = [ {"price": detail.price}
-        # for detail in predictedPrices]
-        return Response(predictedPrices)
+        forecasts = ProductForecast.objects.filter(
+            pid=request.GET.get('pid'),
+        ).order_by('date')
+        return Response([
+            {'date': forecast.date, 'price': float(forecast.predicted_price)}
+            for forecast in forecasts
+        ])
 
 
 class CronUpdatePricesView(APIView):

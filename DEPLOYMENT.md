@@ -24,6 +24,8 @@ cd Server
 python manage.py migrate
 ```
 
+This creates the `ProductForecast` table used by the background forecast worker. Apply this migration before deploying the backend code that reads forecasts from that table.
+
 Create an administrator when needed with `python manage.py createsuperuser`.
 
 ## 3. Configure backend environment variables
@@ -45,11 +47,25 @@ Password reset sends a one-time code that expires after 10 minutes. Codes are ha
 
 The cron endpoint is `GET /api/cron/update-prices`. It returns 401 unless the request has `Authorization: Bearer <CRON_SECRET>`. Each daily run attempts each distinct product ID once and updates that day's price row, so a retry does not create duplicate rows for the same product and date.
 
-## 4. Configure frontend environment variables
+## 4. Run forecasts in GitHub Actions
+
+The Vercel API no longer fits the model in a request. A scheduled GitHub Actions job installs `Server/requirements-worker.txt` (which adds statsmodels only to the worker), fits the existing ARIMA(1, 0, 0) model once per product, and stores the next seven days in Neon. The Vercel API reads those stored rows. Vercel continues refreshing prices daily at 14:00 UTC; the worker is scheduled for 15:17 UTC.
+
+Before enabling the workflow, open the GitHub repository's **Settings → Secrets and variables → Actions** and add these repository secrets:
+
+- `DATABASE_URL`: the rotated Neon pooled connection string
+- `DJANGO_SECRET_KEY`: the same Django `SECRET_KEY` value configured for the backend
+- `JWT_SECRET`: the same JWT signing secret configured for the backend
+
+Do not add these values to the workflow YAML or commit them. Push the workflow on the repository's default branch; GitHub schedule events only run from that branch. You can also start a run manually from **Actions → Generate product forecasts → Run workflow**. Scheduled runs can be delayed by GitHub, so the time is approximate. The workflow runs database migrations before generating forecasts; until its first successful run, the prediction endpoint returns an empty list.
+
+The job uses a GitHub-hosted runner, so model fitting and statsmodels do not consume Vercel function memory or bundle size. GitHub-hosted runner minutes may count against the repository's Actions allowance depending on whether the repository is public or private and the account plan.
+
+## 5. Configure frontend environment variables
 
 Set `REACT_APP_API_URL` on the frontend Vercel project to the backend origin, for example `https://your-api.vercel.app`. This is a build-time variable, so redeploy the frontend after changing it. Do not include a trailing slash (the client also normalizes one).
 
-## 5. Deploy and verify
+## 6. Deploy and verify
 
 Deploy the backend, apply migrations, then deploy the frontend. Open the frontend and check registration/login, product add, wishlist, tracked prices, and prediction endpoints. In Vercel, confirm the scheduled cron appears for the backend project and inspect its invocation logs after it runs. The current product scraper relies on retailer HTML and may receive retailer validation/403 pages even when the Vercel deployment and database are healthy.
 
