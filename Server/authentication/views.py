@@ -1,74 +1,89 @@
-from django.shortcuts import render
-from rest_framework.generics import GenericAPIView
-from .serializers import Userserializer
-from rest_framework.response import Response
-from rest_framework import status
-from django.contrib.auth.models import User
-from rest_framework.exceptions import AuthenticationFailed
-import jwt
-import datetime
-from django.conf import settings
+from datetime import timedelta
 
-# Create your views here.
+import jwt
+from django.conf import settings
+from django.contrib.auth.models import User
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.generics import GenericAPIView
+from rest_framework.response import Response
+
+from .serializers import Userserializer
 
 
 class RegisterView(GenericAPIView):
+    serializer_class = Userserializer
+
     def post(self, request):
-        serializer = Userserializer(data=request.data)
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
-        return Response(serializer.errors, status=status.HTTP_409_CONFLICT)
+        serializer = self.get_serializer(data=request.data)
+        if not serializer.is_valid():
+            duplicate = 'already exists' in str(serializer.errors.get('username', '')).lower()
+            return Response(
+                serializer.errors,
+                status=status.HTTP_409_CONFLICT if duplicate else status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            with transaction.atomic():
+                serializer.save()
+        except IntegrityError:
+            return Response(
+                {'username': ['An account with this email already exists.']},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(
+            {'detail': 'Account created. Please sign in.'},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class LoginView(GenericAPIView):
     def post(self, request):
-        data = request.data
-        username = data['username']
-        password = data['password']
+        username = request.data.get('username')
+        password = request.data.get('password')
+        if not isinstance(username, str) or not isinstance(password, str) or not username or not password:
+            return Response(
+                {'detail': 'Email and password are required.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
-        user = User.objects.filter(username=username).first()
+        user = User.objects.filter(username__iexact=username.strip()).first()
+        if user is None or not user.check_password(password):
+            return Response(
+                {'detail': 'Invalid email or password.'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
 
-        if user is None:
-            return Response(status=status.HTTP_404_NOT_FOUND)
-
-        if not user.check_password(password):
-            return Response(status=status.HTTP_403_FORBIDDEN)
-
+        now = timezone.now()
         payload = {
             'username': user.username,
-            'exp': datetime.datetime.utcnow() + datetime.timedelta(minutes=60),
-            'iat': datetime.datetime.utcnow()
+            'exp': now + timedelta(hours=1),
+            'iat': now,
         }
-
         token = jwt.encode(payload, settings.JWT_SECRET, algorithm='HS256')
-
-        response = Response(data=token, status=status.HTTP_200_OK)
-
-        # response.set_cookie(key='jwt', value=token, httponly=True, samesite='None', secure=True)
-        return response
+        return Response(token, status=status.HTTP_200_OK)
 
 
 class Userview(GenericAPIView):
     def post(self, request):
-        token = request.data['token']
-        if not token:
-            return Response(status=status.HTTP_403_FORBIDDEN)
+        token = request.data.get('token')
+        if not isinstance(token, str) or not token:
+            return Response({'detail': 'Authentication required.'}, status=status.HTTP_401_UNAUTHORIZED)
 
         try:
-            payload = jwt.decode(
-                token, settings.JWT_SECRET, algorithms=['HS256'])
-        except jwt.ExpiredSignatureError:
-            return Response(status=status.HTTP_403_FORBIDDEN)
+            payload = jwt.decode(token, settings.JWT_SECRET, algorithms=['HS256'])
+            username = payload.get('username')
+        except jwt.InvalidTokenError:
+            return Response({'detail': 'Your session has expired. Please sign in again.'}, status=status.HTTP_401_UNAUTHORIZED)
 
-        user = User.objects.filter(username=payload['username'])
-
-        serializer = Userserializer(user, many=True)
-        return(Response(serializer.data, status=status.HTTP_200_OK))
+        user = User.objects.filter(username=username).first()
+        if user is None:
+            return Response({'detail': 'Your session is no longer valid. Please sign in again.'}, status=status.HTTP_401_UNAUTHORIZED)
+        # Keep the existing one-item list response expected by the client screens.
+        return Response(Userserializer([user], many=True).data, status=status.HTTP_200_OK)
 
 
 class Logoutview(GenericAPIView):
     def post(self, request):
-        response = Response(status=status.HTTP_200_OK)
-        response.delete_cookie('jwt')
-        return response
+        # Tokens are stored by the client; logout removes them from local storage.
+        return Response(status=status.HTTP_200_OK)
