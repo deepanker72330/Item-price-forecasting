@@ -93,6 +93,9 @@ export default function Helper() {
             <Button type="submit" fullWidth variant="contained" color="primary" disabled={props.isSubmitting}>
               {props.isSubmitting ? "Signing in…" : "Sign in"}
             </Button>
+            <Typography variant="body2" style={{ fontSize: 14, marginTop: 12, textAlign: "right" }}>
+              <Link to="/forgot-password" className={classes.lastintext}>Forgot password?</Link>
+            </Typography>
             <Typography variant="h4" style={{ fontSize: 15, marginTop: 5 }}>
               Don't have an account? <Link to="/signup" className={classes.lastintext}>Sign up</Link>
             </Typography>

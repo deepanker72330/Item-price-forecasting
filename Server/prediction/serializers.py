@@ -8,10 +8,11 @@ class ProductSerializer(serializers.ModelSerializer):
     domain = serializers.CharField(max_length = 50)
     pid = serializers.CharField(max_length = 500)
     url = serializers.CharField(max_length = 10000)
+    details = serializers.JSONField(required=False)
 
     class Meta:
         model = product
-        fields = ['username', 'productName', 'domain', 'pid', 'url']
+        fields = ['username', 'productName', 'domain', 'pid', 'url', 'details']
 
     #def validate(self, attrs):
     #    if product.objects.filter(username=attrs['username']).exists():

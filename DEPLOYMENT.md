@@ -38,6 +38,10 @@ Set these for **Production**, and also for Preview if preview deployments should
 - `CORS_ALLOWED_ORIGINS`: exact frontend origin (for example, `https://your-client.vercel.app`)
 - `CRON_SECRET`: long random secret; Vercel sends it as a bearer token to the scheduled endpoint
 - `ZENROWS_API_KEY` (optional): enables the ZenRows scraping relay for product pages. Vercel's direct outbound requests can be rate-limited by retailers; when this key is set, product pages are fetched through ZenRows using its adaptive mode and India geolocation. Keep the key private and set it on the backend project only.
+- `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, and `DEFAULT_FROM_EMAIL`: SMTP sender account for password reset codes. For Gmail, use a newly generated app password, not the account password. A previous SMTP password was committed in the old scraper; revoke it and do not reuse it.
+- `EMAIL_HOST=smtp.gmail.com`, `EMAIL_PORT=587`, and `EMAIL_USE_TLS=True` for Gmail SMTP.
+
+Password reset sends a one-time code that expires after 10 minutes. Codes are hashed in Neon, limited to five requests per account per hour, and allow at most five verification attempts.
 
 The cron endpoint is `GET /api/cron/update-prices`. It returns 401 unless the request has `Authorization: Bearer <CRON_SECRET>`. Each daily run attempts each distinct product ID once and updates that day's price row, so a retry does not create duplicate rows for the same product and date.
 

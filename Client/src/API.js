@@ -2,6 +2,8 @@ const API_BASE_URL = (process.env.REACT_APP_API_URL || 'http://localhost:8000').
 
 export const LOGIN_ENDPOINT = `${API_BASE_URL}/api/auth/login`;
 export const SIGNUP_ENDPOINT = `${API_BASE_URL}/api/auth/register`;
+export const PASSWORD_RESET_REQUEST_ENDPOINT = `${API_BASE_URL}/api/auth/password-reset/request`;
+export const PASSWORD_RESET_CONFIRM_ENDPOINT = `${API_BASE_URL}/api/auth/password-reset/confirm`;
 export const GET_USER_ENDPOINT = `${API_BASE_URL}/api/auth/user`;
 export const WISHLIST_ENDPOINT = `${API_BASE_URL}/api/wishlist/`;
 export const PREDICTION_ENDPOINT = `${API_BASE_URL}/api/predprices`;

@@ -2,8 +2,6 @@
 
 import requests
 from bs4 import BeautifulSoup
-import smtplib
-import time
 import json
 import re
 import os
@@ -49,6 +47,134 @@ def getJsonLdProduct(soup):
                 pending.extend(graph if isinstance(graph, list) else [graph])
 
     return None
+
+
+def _iter_json_ld_products(soup):
+    """Yield Product objects from JSON-LD blocks, including @graph entries."""
+    for script in soup.find_all("script", type="application/ld+json"):
+        try:
+            payload = json.loads(script.string or script.get_text())
+        except (TypeError, ValueError):
+            continue
+
+        pending = payload if isinstance(payload, list) else [payload]
+        while pending:
+            item = pending.pop(0)
+            if isinstance(item, list):
+                pending.extend(item)
+                continue
+            if not isinstance(item, dict):
+                continue
+            item_type = item.get("@type", [])
+            if isinstance(item_type, str):
+                item_type = [item_type]
+            if "Product" in item_type:
+                yield item
+            graph = item.get("@graph", [])
+            if isinstance(graph, (list, dict)):
+                pending.extend(graph if isinstance(graph, list) else [graph])
+
+
+def _text(value):
+    if isinstance(value, dict):
+        value = value.get("name") or value.get("value") or value.get("url") or ""
+    if isinstance(value, list):
+        value = ", ".join(filter(None, (_text(item) for item in value)))
+    return re.sub(r"\s+", " ", str(value or "")).strip()
+
+
+def getProductDetails(soup):
+    """Extract safe, display-ready product metadata and specifications."""
+    details = {"description": "", "brand": "", "category": "", "imageUrl": "", "specifications": []}
+    product_data = next(_iter_json_ld_products(soup), {})
+    details["description"] = _text(product_data.get("description"))[:1200]
+    details["brand"] = _text(product_data.get("brand"))[:120]
+    details["category"] = _text(product_data.get("category"))[:160]
+    image = product_data.get("image")
+    if isinstance(image, list):
+        image = image[0] if image else ""
+    details["imageUrl"] = _text(image)[:1000]
+
+    if not details["description"]:
+        for selector, attribute in (("meta[property='og:description']", "content"), ("meta[name='description']", "content")):
+            tag = soup.select_one(selector)
+            if tag and tag.get(attribute):
+                details["description"] = _text(tag.get(attribute))[:1200]
+                break
+    detail_sections = soup.select(
+        "[data-testid='pdp-details-section'], #productDescription, "
+        "#productDescription_feature_div, [class*='product-detail'], [id*='product-detail']"
+    )
+    if not details["description"] and detail_sections:
+        details["description"] = _text(detail_sections[0].get_text(" ", strip=True))[:1200]
+    if not details["imageUrl"]:
+        image_tag = soup.select_one("meta[property='og:image']")
+        if image_tag:
+            details["imageUrl"] = _text(image_tag.get("content"))[:1000]
+    if not details["brand"]:
+        brand_tag = soup.select_one("[itemprop='brand'], [data-testid*='brand']")
+        if brand_tag:
+            details["brand"] = _text(brand_tag.get("content") or brand_tag.get_text(" ", strip=True))[:120]
+
+    specs = []
+    additional_properties = product_data.get("additionalProperty", []) or []
+    if isinstance(additional_properties, dict):
+        additional_properties = [additional_properties]
+    for property_item in additional_properties:
+        if isinstance(property_item, dict):
+            name = _text(property_item.get("name"))
+            value = _text(property_item.get("value"))
+            if name and value:
+                specs.append((name, value))
+
+    spec_selectors = (
+        "#productDetails_techSpec_section_1 tr",
+        "#productDetails_detailBullets_sections1 tr",
+        "#technicalSpecifications_section_1 tr",
+        "#productOverview_feature_div tr",
+        "table._14cfVK tr",
+        "[class*='specification'] tr",
+        "[id*='specification'] tr",
+        "[data-testid*='specification'] tr",
+        "[data-testid*='detail'] tr",
+    )
+    for row in soup.select(",".join(spec_selectors)):
+        cells = row.find_all(["th", "td"], recursive=False)
+        if len(cells) >= 2:
+            name, value = _text(cells[0].get_text(" ", strip=True)), _text(cells[1].get_text(" ", strip=True))
+            if name and value and len(name) <= 100:
+                specs.append((name, value))
+
+    for section in detail_sections:
+        terms = section.find_all("dt")
+        for term in terms:
+            definition = term.find_next_sibling("dd")
+            if definition:
+                name, value = _text(term.get_text(" ", strip=True)), _text(definition.get_text(" ", strip=True))
+                if name and value:
+                    specs.append((name, value))
+        for row in section.select("li, p"):
+            text = _text(row.get_text(" ", strip=True))
+            if ":" in text:
+                name, value = (_text(part) for part in text.split(":", 1))
+                if name and value and len(name) <= 80:
+                    specs.append((name, value))
+
+    for list_item in soup.select("#detailBullets_feature_div li, [class*='specification'] li, [data-testid*='specification'] li"):
+        parts = [_text(part.get_text(" ", strip=True)) for part in list_item.find_all(["span", "strong", "b"], recursive=True)]
+        parts = [part for part in parts if part]
+        if len(parts) >= 2:
+            specs.append((parts[0].rstrip(":"), parts[-1]))
+
+    seen = set()
+    for name, value in specs:
+        key = name.casefold()
+        if key not in seen and name != value:
+            seen.add(key)
+            details["specifications"].append({"name": name[:100], "value": value[:240]})
+        if len(details["specifications"]) >= 16:
+            break
+    return details
 
 
 def parsePrice(price_text):
@@ -201,53 +327,32 @@ def parseProductPage(URL):
     if(domain == 'flipkart'):
         ret = getFlipkartProduct(soup, URL_OBJECT)
         ret['domain'] = domain
+        ret['details'] = getProductDetails(soup)
         return ret
 
     elif(domain == 'bewakoof'):
         ret = getBewakoofProduct(soup, URL_OBJECT)
         ret['domain'] = domain
+        ret['details'] = getProductDetails(soup)
         return ret
 
     elif(domain == 'alibaba'):
         ret = getAlibabaProduct(soup, URL_OBJECT)
         ret['domain'] = domain
+        ret['details'] = getProductDetails(soup)
         return ret
 
     elif(domain == 'snapdeal'):
         ret = getSnapdealProduct(soup, URL_OBJECT)
         ret['domain'] = domain
+        ret['details'] = getProductDetails(soup)
         return ret
 
     elif(domain == 'amazon'):
         ret = getAmazonProduct(soup, URL_OBJECT)
         ret['domain'] = domain
+        ret['details'] = getProductDetails(soup)
         return ret
 
     else:
-        print('Incompatible Website URL')
-        return {}
-
-# function that sends an email if the prices fell down
-
-
-def send_mail():
-    server = smtplib.SMTP('smtp.gmail.com', 587)
-    server.ehlo()
-    server.starttls()
-    server.ehlo()
-
-    server.login('cs305.itemprice@gmail.com', '4TBbVaw^')
-
-    subject = 'Price Fell Down'
-    body = "Check the amazon link https://www.amazon.in/Bose-SoundLink-Wireless-Around-Ear-Headphones/dp/B0117RGG8E/ref=sr_1_11?qid=1562395272&refinements=p_89%3ABose&s=electronics&sr=1-11 "
-
-    msg = f"Subject: {subject}\n\n{body}"
-
-    server.sendmail(
-        'cs305.itemprice@gmail.com',
-        'arnav.guru@gmail.com',
-        msg
-    )
-    print('Hey Email has been sent')
-    # quit the server
-    server.quit()
+        raise ValueError("This retailer is not supported yet")

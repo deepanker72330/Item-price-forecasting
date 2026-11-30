@@ -9,6 +9,7 @@ class product(models.Model):
    domain = models.CharField(max_length = 50)
    pid = models.CharField(max_length = 500)
    url = models.CharField(max_length = 10000, default="")
+   details = models.JSONField(default=dict, blank=True)
 
    def __str__(self):
       return self.productName

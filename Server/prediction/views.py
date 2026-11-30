@@ -13,6 +13,8 @@ from . models import product, price
 from . serializers import PriceSerializer, ProductSerializer
 from django.core import serializers
 from django.utils.crypto import constant_time_compare
+from django.utils import timezone
+from django.db import transaction
 from . prediction import predictionFunc
 import os
 
@@ -25,8 +27,19 @@ class ProductView(APIView):
     serializer_class = ProductSerializer
 
     def get(self, request):
-        mydetail = [{"username": detail.username, "productName": detail.productName, "domain": detail.domain, "pid": detail.pid, "url": detail.url}
-                    for detail in product.objects.filter(username=(request.GET.get('username')))]
+        products = list(product.objects.filter(username=request.GET.get('username')))
+        latest_prices = {}
+        for row in price.objects.filter(pid__in=[item.pid for item in products]).order_by('pid', '-date'):
+            latest_prices.setdefault(row.pid, float(row.price))
+        mydetail = [{
+            "username": item.username,
+            "productName": item.productName,
+            "domain": item.domain,
+            "pid": item.pid,
+            "url": item.url,
+            "details": item.details or {},
+            "currentPrice": latest_prices.get(item.pid),
+        } for item in products]
         return Response(mydetail)
 
     def post(self, request):
@@ -79,7 +92,8 @@ class ProductView(APIView):
             "productName": trackerObj['productName'].replace("\n", "").replace("\t", ""),
             "domain": trackerObj['domain'],
             "pid": trackerObj['pid'],
-            "url": url
+            "url": url,
+            "details": trackerObj.get('details', {}),
         }
         if len(product.objects.filter(username=data['username']).filter(pid=data['pid'])) > 0:
             return Response("Product Already in wishlist", status=status.HTTP_409_CONFLICT)
@@ -87,8 +101,16 @@ class ProductView(APIView):
         serializer = ProductSerializer(data=data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        serializer.save()
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        with transaction.atomic():
+            serializer.save()
+            price.objects.update_or_create(
+                pid=data['pid'],
+                date=timezone.localdate(),
+                defaults={'domain': data['domain'], 'price': trackerObj['price']},
+            )
+        response_data = dict(serializer.data)
+        response_data['currentPrice'] = float(trackerObj['price'])
+        return Response(response_data, status=status.HTTP_201_CREATED)
 
 
 class DeleteView(APIView):

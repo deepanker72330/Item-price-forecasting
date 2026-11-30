@@ -395,12 +395,13 @@ button + button {
 
 .wish-card {
   width: 100%;
-  padding: 0px;
+  padding: 16px;
   background-color: #eff9fc;
   box-shadow: 4px -4px 4px 0 rgba(8, 179, 228, 0.3);
   max-width: 440px;
   border: 1px solid #c7c7c7;
   transition: box-shadow 0.6s linear;
+  box-sizing: border-box;
 }
 
 .wish-card:hover {
@@ -408,12 +409,99 @@ button + button {
 }
 
 .productname {
-  padding: 5px 10px;
-  overflow: hidden;
+  padding: 4px 0;
   font-family: 'Raleway',sans-serif; 
   color: #05386B;
   font-size: 15px; 
-  text-align: center;
+  text-align: left;
+  font-weight: 700;
+}
+
+.product-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+
+.product-card-image {
+  width: 82px;
+  height: 82px;
+  flex: 0 0 82px;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 6px;
+}
+
+.product-card-title {
+  min-width: 0;
+}
+
+.product-current-price {
+  color: #087443;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.product-card-tags {
+  margin-top: 10px;
+  text-align: left;
+}
+
+.product-description {
+  margin: 10px 0;
+  color: #45515c;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.product-spec-section {
+  margin: 12px 0;
+  text-align: left;
+}
+
+.product-spec-section h4 {
+  margin: 0 0 8px;
+  color: #05386B;
+  font-size: 14px;
+}
+
+.product-spec-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.product-spec-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px;
+  background: #fff;
+  border: 1px solid #dce8ec;
+  border-radius: 5px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.product-spec-tile span {
+  color: #697782;
+}
+
+.product-spec-tile strong {
+  color: #05386B;
+}
+
+.product-card-actions {
+  display: flex;
+  margin: 12px -16px -16px;
+}
+
+.product-card-actions .wishlist-button {
+  flex: 1;
+  padding: 0 5px;
+  white-space: normal;
 }
 
 .wishlist-button {

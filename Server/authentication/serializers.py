@@ -25,3 +25,13 @@ class Userserializer(serializers.ModelSerializer):
 
     def create(self, data):
         return User.objects.create_user(**data)
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    code = serializers.RegexField(r'^\d{6}$')
+    new_password = serializers.CharField(min_length=8, max_length=128, write_only=True)
