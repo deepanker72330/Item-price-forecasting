@@ -46,19 +46,23 @@ class ProductView(APIView):
             )
             error_reason = error_message.split(" for url:", 1)[0][:120]
             logger.warning(
-                "Retailer HTTP error for host=%s status=%s reason=%s",
+                "%s HTTP error for host=%s status=%s reason=%s",
+                "Scraping provider" if getattr(error, "scraper_provider", False) else "Retailer",
                 urlsplit(url).hostname,
                 retailer_status or "unavailable",
                 error_reason,
             )
-            detail = (
-                "The retailer rejected the product-page request (HTTP {}).".format(retailer_status)
-                if retailer_status
-                else "The retailer request failed before an HTTP status was available."
-            )
+            if getattr(error, "scraper_provider", False):
+                detail = "The scraping service could not fetch this product page (HTTP {}).".format(retailer_status or "unknown")
+            elif retailer_status == 429:
+                detail = "The retailer is rate-limiting requests from Vercel. Configure ZENROWS_API_KEY in the backend environment to fetch through a scraping relay."
+            elif retailer_status:
+                detail = "The retailer rejected the product-page request (HTTP {}).".format(retailer_status)
+            else:
+                detail = "The retailer request failed before an HTTP status was available."
             return Response(
                 {"detail": detail},
-                status=status.HTTP_502_BAD_GATEWAY,
+                status=(status.HTTP_503_SERVICE_UNAVAILABLE if retailer_status == 429 and not getattr(error, "scraper_provider", False) else status.HTTP_502_BAD_GATEWAY),
             )
         except requests.RequestException:
             return Response(

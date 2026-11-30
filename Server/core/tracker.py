@@ -6,6 +6,7 @@ import smtplib
 import time
 import json
 import re
+import os
 from url_parser import parse_url, get_url, get_base_url
 
 
@@ -151,6 +152,33 @@ def getAmazonProduct(soup, url_object):
     return val
 
 
+def fetchProductPage(URL, headers):
+    """Fetch a product page directly, or through ZenRows when configured."""
+    zenrows_api_key = os.getenv("ZENROWS_API_KEY")
+    if zenrows_api_key:
+        response = requests.get(
+            "https://api.zenrows.com/v1/",
+            params={
+                "apikey": zenrows_api_key,
+                "url": URL,
+                "mode": "auto",
+                "proxy_country": "in",
+            },
+            timeout=(5, 25),
+        )
+        try:
+            response.raise_for_status()
+        except requests.HTTPError as error:
+            # Let the API distinguish a provider error from a retailer block.
+            error.scraper_provider = True
+            raise
+        return response
+
+    response = requests.get(URL, headers=headers, timeout=(5, 20))
+    response.raise_for_status()
+    return response
+
+
 def parseProductPage(URL):
     headers = {
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36',
@@ -164,8 +192,7 @@ def parseProductPage(URL):
         'Sec-Fetch-Site': 'none',
         'Sec-Fetch-User': '?1',
     }
-    page = requests.get(URL, headers=headers, timeout=(5, 20))
-    page.raise_for_status()
+    page = fetchProductPage(URL, headers)
 
     URL_OBJECT = get_url(URL)
     domain = URL_OBJECT.domain

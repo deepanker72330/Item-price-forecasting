@@ -37,6 +37,7 @@ Set these for **Production**, and also for Preview if preview deployments should
 - `ALLOWED_HOSTS`: backend Vercel hostname (for example, `your-api.vercel.app`)
 - `CORS_ALLOWED_ORIGINS`: exact frontend origin (for example, `https://your-client.vercel.app`)
 - `CRON_SECRET`: long random secret; Vercel sends it as a bearer token to the scheduled endpoint
+- `ZENROWS_API_KEY` (optional): enables the ZenRows scraping relay for product pages. Vercel's direct outbound requests can be rate-limited by retailers; when this key is set, product pages are fetched through ZenRows using its adaptive mode and India geolocation. Keep the key private and set it on the backend project only.
 
 The cron endpoint is `GET /api/cron/update-prices`. It returns 401 unless the request has `Authorization: Bearer <CRON_SECRET>`. Each daily run attempts each distinct product ID once and updates that day's price row, so a retry does not create duplicate rows for the same product and date.
 
