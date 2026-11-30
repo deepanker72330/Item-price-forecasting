@@ -88,7 +88,6 @@ export default function Helper() {
                   username: values.username,
                   password: values.password,
                 },
-                withCredentials: true,
               })
                 .then((res) => {
                   localStorage.setItem("jwt", res.data);
