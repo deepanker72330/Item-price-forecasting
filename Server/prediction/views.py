@@ -6,6 +6,9 @@ from core.tracker import parseProductPage
 import requests
 import jwt
 import datetime
+import logging
+import re
+from urllib.parse import urlsplit
 from . models import product, price
 from . serializers import PriceSerializer, ProductSerializer
 from django.core import serializers
@@ -13,6 +16,7 @@ from django.utils.crypto import constant_time_compare
 from . prediction import predictionFunc
 import os
 
+logger = logging.getLogger(__name__)
 
 # Create your views here.
 class ProductView(APIView):
@@ -32,9 +36,28 @@ class ProductView(APIView):
         try:
             trackerObj = parseProductPage(url)
         except requests.HTTPError as error:
-            retailer_status = error.response.status_code if error.response else "unknown"
+            error_message = str(error)
+            status_match = re.search(r"\b([1-5]\d{2})\b", error_message)
+            response = getattr(error, "response", None)
+            retailer_status = (
+                response.status_code if response is not None
+                else status_match.group(1) if status_match
+                else None
+            )
+            error_reason = error_message.split(" for url:", 1)[0][:120]
+            logger.warning(
+                "Retailer HTTP error for host=%s status=%s reason=%s",
+                urlsplit(url).hostname,
+                retailer_status or "unavailable",
+                error_reason,
+            )
+            detail = (
+                "The retailer rejected the product-page request (HTTP {}).".format(retailer_status)
+                if retailer_status
+                else "The retailer request failed before an HTTP status was available."
+            )
             return Response(
-                {"detail": "The retailer rejected the product-page request (HTTP {}).".format(retailer_status)},
+                {"detail": detail},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
         except requests.RequestException:
