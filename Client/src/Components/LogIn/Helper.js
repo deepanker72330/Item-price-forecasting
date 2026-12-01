@@ -1,8 +1,4 @@
 import React, { useEffect, useState } from "react";
-import Box from "@material-ui/core/Box";
-import Avatar from "@material-ui/core/Avatar";
-import LockOutlinedIcon from "@material-ui/icons/LockOutlined";
-import { makeStyles } from "@material-ui/core/styles";
 import Button from "@material-ui/core/Button";
 import TextField from "@material-ui/core/TextField";
 import Typography from "@material-ui/core/Typography";
@@ -19,19 +15,6 @@ const schema = yup.object().shape({
   password: yup.string().required("Password is required"),
 });
 
-const useStyles = makeStyles((theme) => ({
-  avatarClass: { margin: "auto", backgroundColor: "#3f50b5" },
-  signintext: {
-    textAlign: "center", textTransform: "capitalize", fontWeight: "bold",
-    fontSize: theme.spacing(3), margin: theme.spacing(2),
-  },
-  lastintext: { color: "blue", fontSize: theme.spacing(1.9), textDecoration: "underline" },
-  maincontainer: {
-    width: theme.spacing(60), padding: theme.spacing(5), margin: "auto",
-    marginTop: theme.spacing(25), justifyContent: "center", alignItems: "center",
-  },
-}));
-
 function loginError(error) {
   if (!error.response) return "Unable to reach the server. Check your connection and try again.";
   if (error.response.status === 401) return "Invalid email or password.";
@@ -40,7 +23,6 @@ function loginError(error) {
 }
 
 export default function Helper() {
-  const classes = useStyles();
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -55,9 +37,12 @@ export default function Helper() {
   if (token) return <Redirect to="/" />;
 
   return (
-    <Box boxShadow={5} className={classes.maincontainer}>
-      <Avatar className={classes.avatarClass}><LockOutlinedIcon /></Avatar>
-      <Typography variant="h4" className={classes.signintext}>Sign in</Typography>
+    <div className="auth-form">
+      <div className="auth-form-heading">
+        <span className="auth-form-kicker">WELCOME BACK</span>
+        <Typography variant="h4">Sign in</Typography>
+        <p>Pick up right where your wishlist left off.</p>
+      </div>
       <Formik
         initialValues={{ username: "", password: "" }}
         validationSchema={schema}
@@ -94,14 +79,14 @@ export default function Helper() {
               {props.isSubmitting ? "Signing in…" : "Sign in"}
             </Button>
             <Typography variant="body2" style={{ fontSize: 14, marginTop: 12, textAlign: "right" }}>
-              <Link to="/forgot-password" className={classes.lastintext}>Forgot password?</Link>
+              <Link to="/forgot-password" className="auth-link">Forgot password?</Link>
             </Typography>
             <Typography variant="h4" style={{ fontSize: 15, marginTop: 5 }}>
-              Don't have an account? <Link to="/signup" className={classes.lastintext}>Sign up</Link>
+              Don’t have an account? <Link to="/signup" className="auth-link">Create an account</Link>
             </Typography>
           </form>
         )}
       </Formik>
-    </Box>
+    </div>
   );
 }

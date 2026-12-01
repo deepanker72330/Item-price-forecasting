@@ -1,81 +1,42 @@
-import React, { useEffect, useState } from "react";
-import { Tabs, Button } from "antd";
-import logo from "../../common/images/logo_cropped.png";
-import { LogoutOutlined } from "@ant-design/icons";
-import AddProduct from "../AddProduct/AddProduct";
-import Wishlist from "../Whislist/wishlist";
-import { Redirect } from "react-router";
-import Loader from "../Loader/loader";
+import React, { useState } from 'react';
+import { Modal } from 'antd';
+import { Redirect } from 'react-router-dom';
+import AddProduct from '../AddProduct/AddProduct';
+import Wishlist from '../Whislist/wishlist';
+import AppShell from '../Theme/AppShell';
 
-const { TabPane } = Tabs;
+export default function MainPage() {
+  const [addProductOpen, setAddProductOpen] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
-const index = () => {
-  const [tab, setTab] = useState("1")
-  const OperationsSlot = {
-    left: (
-      <div>
-        <img src={logo} />
-      </div>
-    ),
-    right: (
-      <div>
-        <Button
-          icon={<LogoutOutlined />}
-          size="medium"
-          type="primary"
-          shape="round"
-          className="button-LOGOUT"
-          onClick={() => {
-            localStorage.removeItem("jwt");
-            setjwt(false)
-          }}
-        >
-          LOGOUT
-        </Button>
-      </div>
-    ),
+  if (!localStorage.getItem('jwt')) return <Redirect to="/login" />;
+
+  const handleAdded = () => {
+    setAddProductOpen(false);
+    setRefreshKey((value) => value + 1);
   };
-  const [jwt, setjwt] = useState(false);
-  const [load, setload] = useState(true);
-  const gettoken = () => {
-    let temp = localStorage.getItem("jwt");
-    if (temp !== null) {
-      setjwt(true);
-    }
-  };
-  useEffect(() => {
-    gettoken();
-    setload(false);
-  }, []);
 
-  if (load) {
-    return (
-      <div style={{ alignItems: 'center', justifyContent: 'center', display: 'flex', height: '100vh' }}>
-        <Loader />
-      </div>
-    );
-  } else {
-    if (!jwt) {
-      return <Redirect to="/login" />;
-    } else {
-      return (
-        <div className="tab-container">
-          <Tabs
-            size="large"
-            tabBarExtraContent={OperationsSlot}
-            tabBarStyle={{ color: "#05386B", fontWeight: "700" }}
-          >
-            <TabPane tab="MY WISHLIST" key="1" style={{ marginLeft: "20px" }}>
-              <Wishlist />
-            </TabPane>
-            <TabPane tab="ADD PRODUCT" key="2">
-              <AddProduct />
-            </TabPane>
-          </Tabs>
-        </div>
-      );
-    }
-  }
-};
-
-export default index;
+  return (
+    <>
+      <AppShell
+        active="wishlist"
+        title="My wishlist"
+        subtitle="Keep an eye on the things you love. We’ll help you find the right time to buy."
+        onAddProduct={() => setAddProductOpen(true)}
+      >
+        <Wishlist refreshKey={refreshKey} onAddProduct={() => setAddProductOpen(true)} />
+      </AppShell>
+      <Modal
+        visible={addProductOpen}
+        onCancel={() => setAddProductOpen(false)}
+        footer={null}
+        title={null}
+        width={560}
+        destroyOnClose
+        className="add-product-modal"
+      >
+        <AddProduct onSuccess={handleAdded} />
+      </Modal>
+    </>
+  );
+}

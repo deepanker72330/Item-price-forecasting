@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import Box from "@material-ui/core/Box";
 import Button from "@material-ui/core/Button";
 import TextField from "@material-ui/core/TextField";
 import Typography from "@material-ui/core/Typography";
@@ -8,7 +7,7 @@ import { Formik } from "formik";
 import * as yup from "yup";
 import axios from "axios";
 import { message } from "antd";
-import { makeStyles } from "@material-ui/core/styles";
+import AuthLayout from "../Theme/AuthLayout";
 import {
   PASSWORD_RESET_CONFIRM_ENDPOINT,
   PASSWORD_RESET_REQUEST_ENDPOINT,
@@ -25,28 +24,21 @@ const confirmSchema = yup.object({
   confirm_password: yup.string().oneOf([yup.ref("new_password")], "Passwords must match").required("Confirm your password"),
 });
 
-const useStyles = makeStyles((theme) => ({
-  container: {
-    width: "min(100% - 32px, 480px)",
-    padding: theme.spacing(4),
-    margin: "auto",
-    marginTop: theme.spacing(14),
-    boxSizing: "border-box",
-  },
-  title: { textAlign: "center", fontWeight: "bold", marginBottom: theme.spacing(1) },
-  helper: { textAlign: "center", color: "#52616b", marginBottom: theme.spacing(2) },
-  link: { display: "block", textAlign: "center", marginTop: theme.spacing(2) },
-}));
-
 export default function ForgotPassword() {
-  const classes = useStyles();
   const history = useHistory();
   const [step, setStep] = useState("request");
 
   return (
-    <Box boxShadow={5} className={classes.container}>
-      <Typography variant="h5" className={classes.title}>Reset your password</Typography>
-      <Typography className={classes.helper}>
+    <AuthLayout
+      heading="Let’s get you back in."
+      description="A quick verification is all that stands between you and your wishlist."
+    >
+    <div className="auth-form auth-reset-form">
+      <div className="auth-form-heading">
+        <span className="auth-form-kicker">ACCOUNT RECOVERY</span>
+        <Typography variant="h4">Reset your password</Typography>
+      </div>
+      <Typography className="auth-form-description">
         {step === "request"
           ? "We’ll email a one-time code if an account exists for that address."
           : "Enter the 6-digit code from your email and choose a new password."}
@@ -85,6 +77,11 @@ export default function ForgotPassword() {
       >
         {(form) => (
           <form onSubmit={form.handleSubmit}>
+            <div className="reset-stepper" aria-label={`Step ${step === 'request' ? 1 : 2} of 2`}>
+              <span className={step === 'request' ? 'current' : 'complete'}><b>1</b> Verify email</span>
+              <i />
+              <span className={step === 'confirm' ? 'current' : ''}><b>2</b> New password</span>
+            </div>
             <TextField
               fullWidth required margin="normal" variant="outlined" type="email"
               id="email" name="email" label="Email address" autoComplete="email"
@@ -93,6 +90,11 @@ export default function ForgotPassword() {
               error={Boolean(form.touched.email && form.errors.email)}
               helperText={form.touched.email && form.errors.email}
             />
+            {step === "confirm" && (
+              <button type="button" className="change-reset-email" onClick={() => setStep("request")}>
+                Use a different email address
+              </button>
+            )}
             {step === "confirm" && <>
               <TextField
                 fullWidth required margin="normal" variant="outlined" id="code" name="code"
@@ -119,10 +121,11 @@ export default function ForgotPassword() {
             <Button type="submit" fullWidth variant="contained" color="primary" disabled={form.isSubmitting}>
               {form.isSubmitting ? "Please wait…" : step === "request" ? "Send code" : "Reset password"}
             </Button>
-            <Link to="/login" className={classes.link}>Back to sign in</Link>
+            <Link to="/login" className="auth-link auth-back-link">Back to sign in</Link>
           </form>
         )}
       </Formik>
-    </Box>
+    </div>
+    </AuthLayout>
   );
 }

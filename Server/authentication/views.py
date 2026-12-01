@@ -9,6 +9,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
+from django.template.loader import render_to_string
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import status
@@ -136,12 +137,17 @@ class PasswordResetRequestView(GenericAPIView):
             )
 
         try:
+            email_context = {'otp': code}
             sent = send_mail(
                 'Your WishiMart password reset code',
-                'Your password reset code is {}. It expires in 10 minutes. If you did not request this, ignore this email.'.format(code),
+                render_to_string('authentication/emails/password_reset.txt', email_context),
                 settings.DEFAULT_FROM_EMAIL,
                 [user.username],
                 fail_silently=False,
+                html_message=render_to_string(
+                    'authentication/emails/password_reset.html',
+                    email_context,
+                ),
             )
             if sent != 1:
                 raise RuntimeError('Email backend did not accept the reset message')

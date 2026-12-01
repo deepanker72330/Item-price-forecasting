@@ -17,14 +17,16 @@ const retailerImage = (domain) => ({
   snapdeal,
 }[domain]);
 
-const deleteItemHandler = async (productID) => {
+const deleteItemHandler = async (productID, onDelete) => {
   try {
     const { data } = await axios.post(GET_USER_ENDPOINT, { token: localStorage.getItem("jwt") });
     await axios.post(DELETE_WISHLIST_ENDPOINT, { username: data[0].username, pid: productID });
     message.success("Item deleted");
-    window.location.reload();
+    if (onDelete) onDelete();
   } catch (error) {
-    message.error(error.response?.data?.detail || "Could not delete this product");
+    if (error.response?.status !== 401) {
+      message.error(error.response?.data?.detail || "Could not delete this product");
+    }
   }
 };
 
@@ -50,9 +52,9 @@ export default function Item(props) {
           onError={(event) => { event.currentTarget.src = retailerImage(props.domain); }}
         />
         <div className="product-card-title">
-          <Tag color="blue">{props.domain}</Tag>
+          <Tag className="retailer-tag">{props.domain}</Tag>
           <div className="productname">{props.productName}</div>
-          {currentPrice && <div className="product-current-price">Current price: {currentPrice}</div>}
+          {currentPrice && <div className="product-current-price"><span>Current price</span><strong>{currentPrice}</strong></div>}
         </div>
       </div>
 
@@ -80,16 +82,23 @@ export default function Item(props) {
       )}
 
       <div className="product-card-actions">
-        <Button type="primary" className="wishlist-button">
+        <Button className="secondary-action">
           <a href={props.url} target="_blank" rel="noreferrer">Go to retailer</a>
         </Button>
-        <Button type="primary" className="wishlist-button">
-          <Link to={{ pathname: "/predict", customProps: { pid: props.pid, url: props.url } }}>
+        <Button type="primary" className="primary-action">
+          <Link to={{ pathname: "/predict", state: {
+            pid: props.pid,
+            url: props.url,
+            productName: props.productName,
+            currentPrice: props.currentPrice,
+            domain: props.domain,
+            imageUrl: details.imageUrl,
+          } }}>
             Predict price
           </Link>
         </Button>
-        <Button type="primary" className="wishlist-button" onClick={() => deleteItemHandler(props.pid)}>
-          Delete
+        <Button className="quiet-action" onClick={() => deleteItemHandler(props.pid, props.onDelete)}>
+          Remove
         </Button>
       </div>
     </article>

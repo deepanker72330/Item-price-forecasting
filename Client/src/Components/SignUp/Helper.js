@@ -1,6 +1,4 @@
 import React, { useEffect, useState } from "react";
-import Box from "@material-ui/core/Box";
-import { makeStyles } from "@material-ui/core/styles";
 import Button from "@material-ui/core/Button";
 import TextField from "@material-ui/core/TextField";
 import Typography from "@material-ui/core/Typography";
@@ -21,45 +19,10 @@ const schema = yup.object().shape({
     .required(),
 });
 
-const useStyles = makeStyles((theme) => ({
-  avatarClass: {
-    margin: "auto",
-    backgroundColor: "#3f50b5",
-  },
-  signintext: {
-    textAlign: "center",
-    textTransform: "uppercase",
-    fontWeight: "bold",
-    fontSize: theme.spacing(3),
-    margin: theme.spacing(2),
-  },
-  lastintext: {
-    color: "blue",
-    fontSize: theme.spacing(1.9),
-    textDecoration: "underline",
-  },
-  maincontainer: {
-    width: theme.spacing(60),
-    padding: theme.spacing(5),
-    margin: "auto",
-    marginTop: theme.spacing(20),
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  error: {
-    color: "red",
-    fontSize: 10,
-    height: 10,
-    marginTop: 10,
-    marginBottom: 10,
-  },
-}));
-
 export default function Helper() {
   const history = useHistory();
   const [jwt, setjwt] = useState(false);
   const [load, setload] = useState(true);
-  const classes = useStyles();
   const gettoken = () => {
     let jwt = localStorage.getItem("jwt");
     setjwt(jwt);
@@ -86,10 +49,12 @@ export default function Helper() {
       return <Redirect to="/" />;
     } else {
       return (
-        <Box boxShadow={5} className={classes.maincontainer}>
-          <Typography variant="h4" className={classes.signintext}>
-            Sign up
-          </Typography>
+        <div className="auth-form">
+          <div className="auth-form-heading">
+            <span className="auth-form-kicker">START SAVING SMARTER</span>
+            <Typography variant="h4">Create your account</Typography>
+            <p>Your wishlist and price insights, all in one place.</p>
+          </div>
           <Formik
             initialValues={{ username: "", password: "", password2: "" }}
             onSubmit={async (values, { setFieldError }) => {
@@ -133,7 +98,7 @@ export default function Helper() {
                   autoComplete="email"
                   autoFocus
                 />
-                <Typography className={classes.error}>
+                <Typography className="form-field-error">
                   {props.touched.username && props.errors.username}
                 </Typography>
                 <TextField
@@ -151,7 +116,7 @@ export default function Helper() {
                   id="password"
                   autoComplete="current-password"
                 />
-                <Typography className={classes.error}>
+                <Typography className="form-field-error">
                   {props.touched.password && props.errors.password}
                 </Typography>
                 <TextField
@@ -169,7 +134,7 @@ export default function Helper() {
                   id="password2"
                   autoComplete="current-password"
                 />
-                <Typography className={classes.error}>
+                <Typography className="form-field-error">
                   {props.touched.password2 && props.errors.password2}
                 </Typography>
                 <Button
@@ -182,20 +147,15 @@ export default function Helper() {
                   {props.isSubmitting ? "Creating account…" : "Sign Up"}
                 </Button>
                 <Typography variant="h4" style={{ fontSize: 15, marginTop: 5 }}>
-                  Already have an account?
-                  <Link
-                    to="/login"
-                    variant="head2"
-                    color="#3f50b5"
-                    className={classes.lastintext}
-                  >
-                    Login
+                  Already have an account?{' '}
+                  <Link to="/login" className="auth-link">
+                    Sign in
                   </Link>
                 </Typography>
               </form>
             )}
           </Formik>
-        </Box>
+        </div>
       );
     }
   }

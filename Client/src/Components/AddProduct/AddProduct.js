@@ -2,116 +2,69 @@ import React from 'react';
 import { Formik, ErrorMessage, Field, Form } from 'formik';
 import * as Yup from 'yup';
 import axios from 'axios';
-import { Button, message } from 'antd';
-import { CheckCircleFilled } from '@ant-design/icons';
-import styled from 'styled-components';
-import alibaba from '../../common/images/ali.png';
-import amazon from '../../common/images/ama.png';
-import flipkart from '../../common/images/fl.png';
-import bewakoof from '../../common/images/bew.png';
-import snapdeal from '../../common/images/snap.jpeg';
+import { Button, message, Tag } from 'antd';
+import { LinkOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
 import { GET_USER_ENDPOINT, WISHLIST_ENDPOINT } from '../../API';
 
-const initialValues = {
-    link: '',
-}
-
-const Error = styled.div`
-    color: #D8000C;
-    font-size: 20px;
-    width: auto;
-    margin: 0.25rem;
-`
-
 const validationSchema = Yup.object({
-    link: Yup.string().required('Required !').url('Enter Valid URL !'),
+  link: Yup.string().trim().required('Paste a product link to continue.').url('Enter a valid product URL.'),
 });
 
+const supportedRetailers = ['Amazon', 'Flipkart', 'Bewakoof', 'Snapdeal', 'Alibaba'];
 
-
-const AddProduct = () => {
-    const handleReload = () => {
-        window.location.reload();
+export default function AddProduct({ onSuccess }) {
+  const formSubmitHandler = async (values, { setSubmitting, resetForm }) => {
+    try {
+      const { data: users } = await axios.post(GET_USER_ENDPOINT, { token: localStorage.getItem('jwt') });
+      await axios.post(WISHLIST_ENDPOINT, {
+        url: values.link.trim(),
+        username: users[0].username,
+      });
+      message.success('Product added to your wishlist.');
+      resetForm();
+      if (onSuccess) onSuccess();
+    } catch (error) {
+      if (error.response?.status === 401) return;
+      if (error.response?.status === 409) {
+        message.info('This product is already in your wishlist.');
+      } else {
+        message.error(error.response?.data?.detail || 'Could not add this product. Please check the link and try again.');
+      }
+    } finally {
+      setSubmitting(false);
     }
-    const formSubmitHandler = (values) => {
-        const jwttoken = localStorage.getItem('jwt');
-        const tokenData = {
-            token: jwttoken
-        }
-        axios.post(GET_USER_ENDPOINT, tokenData)
-            .then(res => {
-                const queryData = {
-                    url: values.link,
-                    username: res.data[0].username
-                }
-                axios.post(WISHLIST_ENDPOINT, queryData)
-                    .then(response => {
-                        message.success("Product Added to wishlist Successfully");
-                        setTimeout(() => {
-                            window.location.reload();
-                        }, 1800);
-                    })
-                    .catch(e => {
-                        const status = e.response && e.response.status;
-                        if (status === 409) {
-                            message.info('Product Already Exists in Wishlist');
-                        }
-                        else {
-                            const detail = e.response && e.response.data && e.response.data.detail;
-                            message.error(detail || 'Something Went Wrong');
-                        }
-                    });
-            })
-            .catch(err => {
-                message.error(err);
-            })
-    }
+  };
 
-    return (
-        <Formik
-            initialValues={initialValues}
-            onSubmit={formSubmitHandler}
-            validationSchema={validationSchema}>
-            <Form>
-                <div className="add-product">
-                    <div className="add-product-header">
-                        Allow <span style={{ color: "#08b3e4" }}>WISHIMART</span> to let you become a Smart Shopper!
-                    </div>
-                    <div className="add-product-subheader">
-                        We allow our customers to:
-                    </div>
-                    <div className="add-product-main" style={{ color: "#05386B" }}>
-                        <CheckCircleFilled style={{ color: "#08b3e4" }} /> Predict Future Prices<span style={{ color: "#eff9fc" }}>.....</span>
-                        <CheckCircleFilled style={{ color: "#08b3e4" }} /> Track Product Prices<span style={{ color: "#eff9fc" }}>.....</span>
-                        <CheckCircleFilled style={{ color: "#08b3e4" }} /> Track Product Stock<span style={{ color: "#eff9fc" }}>.....</span>
-                    </div>
-                    <div className="add-product-grid-1">
-                        <div className="add-product-grid-1-item-1">
-                            <Field type='text' id='link' name='link' className='add-product-input' placeholder="Enter the URL here" />
-                            <ErrorMessage render={error => <Error>{error}</Error>} name='link' />
-                        </div>
-                        <div className="add-product-grid-1-item-2">
-                            <button type='submit' size="large" className="button-add-product">Add Product</button>
-                        </div>
-                    </div>
-                    <div className="add-product-main">
-                        Websites supported:
-                    </div>
-                    <div className="add-product-main">
-                        <a href="https://www.amazon.in/" target="_blank"><span><img src={amazon} className="website-icon" alt="amazon.in" /></span></a>
-                        <a href="https://www.flipkart.com" target="_blank"><span><img src={flipkart} className="website-icon" /></span></a>
-                        <a href="https://www.alibaba.com" target="_blank"><span><img src={alibaba} className="website-icon" /></span></a>
-                        <a href="https://www.bewakoof.com" target="_blank"><span><img src={bewakoof} className="website-icon" /></span></a>
-                        <a href="https://www.snapdeal.com" target="_blank"><span><img src={snapdeal} className="website-icon" /></span></a>
-                    </div>
-                    <div className="add-product-main" style={{ marginTop: "10px" }}>
-                        To view added products goto <button className="studbutton" style={{ marginLeft: "10px" }} onClick={handleReload}>My Wishlist</button>
-                    </div>
-                </div>
-            </Form>
-
-        </Formik >
-    );
+  return (
+    <div className="add-product-content">
+      <div className="add-product-modal-heading">
+        <span className="modal-heading-icon"><LinkOutlined /></span>
+        <div>
+          <span className="auth-form-kicker">PRICE TRACKING</span>
+          <h2>Add a product</h2>
+          <p>Paste a product page link. We’ll collect its details and start tracking the price.</p>
+        </div>
+      </div>
+      <Formik initialValues={{ link: '' }} onSubmit={formSubmitHandler} validationSchema={validationSchema}>
+        {({ isSubmitting }) => (
+          <Form className="add-product-form">
+            <label htmlFor="product-link">Product URL</label>
+            <div className="product-url-field">
+              <LinkOutlined />
+              <Field id="product-link" name="link" type="url" placeholder="https://www.amazon.in/product…" autoFocus />
+            </div>
+            <ErrorMessage name="link" component="div" className="product-url-error" />
+            <div className="supported-retailers">
+              <span>Supported stores</span>
+              <div>{supportedRetailers.map((retailer) => <Tag key={retailer}>{retailer}</Tag>)}</div>
+            </div>
+            <div className="privacy-note"><SafetyCertificateOutlined /> Your wishlist is private to your account.</div>
+            <Button type="primary" htmlType="submit" className="primary-action full-width-action" loading={isSubmitting}>
+              {isSubmitting ? 'Checking product…' : 'Add to wishlist'}
+            </Button>
+          </Form>
+        )}
+      </Formik>
+    </div>
+  );
 }
-
-export default AddProduct;
